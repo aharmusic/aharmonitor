@@ -546,3 +546,44 @@ Not built yet, listed so nobody assumes they exist:
 ---
 
 Made for people who want to know their site is down before their users do. 🛰
+
+---
+
+## Appendix: running with Docker
+
+The project ships with a `Dockerfile`, `.dockerignore` and `docker-compose.yml`.
+
+**Plain Docker**
+
+```bash
+docker build -t ahar-monitor .
+docker run -d --name ahar-monitor --restart unless-stopped \
+  -p 3000:3000 \
+  -v ahar-data:/data \
+  -e GMAIL_USER="you@gmail.com" \
+  -e GMAIL_APP_PASSWORD="your app password" \
+  -e FROM_EMAIL="noreply@aharai.qzz.io" \
+  -e TELEGRAM_BOT_TOKEN="123456:ABC..." \
+  -e SESSION_SECRET="$(openssl rand -hex 32)" \
+  ahar-monitor
+```
+
+**Docker Compose**
+
+Create a `.env` file next to `docker-compose.yml` (Compose reads it automatically for variable substitution; it is excluded from the image by `.dockerignore`):
+
+```
+GMAIL_USER=you@gmail.com
+GMAIL_APP_PASSWORD=your app password
+FROM_EMAIL=noreply@aharai.qzz.io
+TELEGRAM_BOT_TOKEN=123456:ABC...
+SESSION_SECRET=a-long-random-string
+```
+
+Then run `docker compose up -d --build`. Use `docker compose logs -f` to watch the logs.
+
+Notes:
+- Data is stored at `/data/data.json` inside the container, on the `ahar-data` volume, so it survives restarts and rebuilds. Back it up with `docker run --rm -v ahar-data:/data -v "$PWD":/backup alpine cp /data/data.json /backup/`.
+- Keep `SESSION_SECRET` the same between runs, otherwise everyone is logged out and status page links change.
+- The container runs as the unprivileged `node` user and includes a health check on port 3000.
+- Run only one container per Telegram bot token.

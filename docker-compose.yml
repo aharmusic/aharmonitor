@@ -1,0 +1,18 @@
+services:
+  ahar-monitor:
+    build: .
+    container_name: ahar-monitor
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GMAIL_USER: ${GMAIL_USER}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD}
+      FROM_EMAIL: ${FROM_EMAIL:-noreply@aharai.qzz.io}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      SESSION_SECRET: ${SESSION_SECRET}
+    volumes:
+      - ahar-data:/data
+
+volumes:
+  ahar-data:
