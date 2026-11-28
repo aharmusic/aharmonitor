@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ahar Monitor</title><text y=%22.9em%22 font-size=%2290%22>🛰</text></svg>">
+<style>
+:root{--bg:#0b1020;--card:#141b34;--line:#243056;--tx:#e8ecff;--mut:#8a96c4;--ac:#6c8cff;--ok:#2ecc8f;--bad:#ff5c7a}
+@media(prefers-color-scheme:light){:root{--bg:#f3f5ff;--card:#fff;--line:#dde3fa;--tx:#141b34;--mut:#5b668f}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:18px}.logo b{color:var(--ac)}main{max-width:980px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+input,select,button{font:inherit;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--tx)}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}button.g{background:transparent;border:1px solid var(--line);color:var(--tx)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>input{flex:1;min-width:120px}
+h3{margin:0 0 4px}.mut{color:var(--mut);font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.m{border:1px solid var(--line);border-radius:12px;padding:14px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--mut)}
+.up .dot{background:var(--ok)}.down .dot{background:var(--bad)}.bars{display:flex;gap:2px;height:22px;align-items:flex-end;margin:10px 0}
+.bars i{flex:1;background:var(--ok);border-radius:2px;min-height:4px}.bars i.d{background:var(--bad)}
+pre{background:rgba(127,127,127,.12);padding:12px;border-radius:10px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{padding:6px 12px}.tabs .on{background:var(--ac);color:#fff}
+#login{max-width:380px;margin:12vh auto}#err{color:var(--bad);min-height:20px;margin-top:8px}.hide{display:none}
+</style><link rel="icon" type="image/svg+xml" href="/favicon.svg"></head><body>
+<header><div class="logo"><img src="/logo.svg" alt="" width="28" height="28" style="vertical-align:-7px;margin-right:8px">Ahar <b>Monitor</b></div><div class="mut"><a href="/" style="color:inherit">Home</a> · <a href="/docs.html" style="color:inherit">Docs</a> · <span id="who"></span></div></header>
+<main>
+<div id="login" class="card"><h3>Sign in</h3><div class="mut">We'll email you a one-time code.</div>
+<div class="row"><input id="em" type="email" placeholder="you@email.com" autocomplete="email"><button onclick="otp()">Send code</button></div>
+<div class="row hide" id="cd"><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button onclick="verify()">Verify</button></div><div id="err"></div></div>
+
+<div id="app" class="hide">
+<div class="card"><h3>Add monitor</h3><div class="row">
+<input id="n" placeholder="Name"><input id="u" placeholder="example.com or host" style="flex:2">
+<input id="k" placeholder="Keyword (optional)" style="max-width:170px"><select id="t" onchange="p.classList.toggle('hide',this.value!='port')"><option value="http">Website</option><option value="port">TCP port</option></select>
+<input id="p" class="hide" placeholder="Port" style="max-width:90px">
+<select id="i"><option value="1">1 min</option><option value="5" selected>5 min</option><option value="15">15 min</option><option value="60">60 min</option></select>
+<button onclick="add()">Add</button></div><div id="err2" class="mut"></div></div>
+
+<div class="card"><h3>Monitors</h3><div id="sum" class="mut"></div><div class="grid" id="list" style="margin-top:12px"></div></div>
+
+<div class="card"><h3>Tools</h3><div class="tabs" id="tabs"></div>
+<div class="row"><input id="tg" placeholder="domain or URL"><input id="tp" class="hide" placeholder="Port" style="max-width:90px"><button onclick="run()">Run</button></div><pre id="out" class="hide"></pre></div>
+
+<div class="card"><h3>Telegram bot</h3><div class="mut" id="tgs"></div><div class="row"><button onclick="link()">Get link code</button><button class="g" onclick="logout()">Log out</button></div><pre id="lc" class="hide"></pre></div>
+<div class="card"><h3>Incidents</h3><pre id="inc">No incidents yet.</pre></div>
+<div class="card"><h3>Alerts &amp; status page</h3><div class="mut">Slack/Discord-compatible webhook (https). Leave empty to remove.</div>
+<div class="row"><input id="hk" placeholder="https://hooks.slack.com/..."><button onclick="hook()">Save</button></div><div class="row"><a id="sp" target="_blank" style="color:var(--ac)"></a></div></div>
+</div></main>
+<script>
+const $=id=>document.getElementById(id),api=async(u,m='GET',b)=>{const r=await fetch('/api/'+u,{method:m,headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Error');return j};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tool='http';const T={http:'HTTP check',headers:'Headers',redirects:'Redirects',ssl:'SSL cert',dns:'DNS',ip:'IP lookup',security:'Security headers',speed:'Speed',port:'Port scan'};
+$('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button class="g" data-k="${k}" onclick="pick('${k}')">${v}</button>`).join('');
+function pick(k){tool=k;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k==k));$('tp').classList.toggle('hide',k!='port')}pick('http');
+async function otp(){$('err').textContent='';try{await api('otp','POST',{email:$('em').value});$('cd').classList.remove('hide');$('err').textContent='Code sent — check your inbox.'}catch(e){$('err').textContent=e.message}}
+async function verify(){try{await api('verify','POST',{email:$('em').value,code:$('code').value});boot()}catch(e){$('err').textContent=e.message}}
+async function logout(){await api('logout','POST');location.reload()}
+async function add(){$('err2').textContent='';try{await api('monitors','POST',{name:$('n').value,url:$('u').value,type:$('t').value,port:$('p').value,interval:$('i').value,keyword:$('k').value});$('n').value=$('u').value='';load()}catch(e){$('err2').textContent=e.message}}
+async function run(){const o=$('out');o.classList.remove('hide');o.textContent='Running…';try{const r=await api('tool/'+tool,'POST',{target:$('tg').value,port:$('tp').value});o.textContent=Object.entries(r).map(([k,v])=>k+': '+v).join('\n')}catch(e){o.textContent='⚠️ '+e.message}}
+async function link(){const {code}=await api('link-code','POST');const me=await api('me');$('lc').classList.remove('hide');$('lc').textContent=`Open ${me.botName?'@'+me.botName:'your bot'} on Telegram and send:\n\n/link ${code}\n\n(valid 10 minutes)`}
+async function act(id,a){await api(`monitors/${id}/${a}`,'POST');load()}
+async function del(id){if(confirm('Delete monitor?')){await api('monitors/'+id,'DELETE');load()}}
+async function load(){const l=await api('monitors');const up=l.filter(m=>m.status=='up').length;api('incidents').then(i=>$('inc').textContent=i.map(x=>(x.up?'✅ ':'🔴 ')+x.name+' · '+new Date(x.t).toLocaleString()).join('\n')||'No incidents yet.');$('sum').textContent=l.length?`${up}/${l.length} up`:'No monitors yet.';
+$('list').innerHTML=l.map(m=>`<div class="m ${m.status||''}"><b><span class="dot"></span>${esc(m.name)}</b>${m.paused?' ⏸':''}<div class="mut">${esc(m.url)}${m.port?':'+m.port:''}</div>
+<div class="bars">${(m.history||[]).slice(-30).map(h=>`<i class="${h.up?'':'d'}" style="height:${h.up?Math.max(20,100-Math.min(80,h.ms/20)):100}%"></i>`).join('')}</div>
+<div class="mut">${m.status||'pending'} · ${m.ms??'-'}ms · uptime ${m.uptime??'-'}% · ${esc(m.info||'')}</div>
+<div class="row"><button class="g" onclick="act('${m.id}','check')">Check</button><button class="g" onclick="act('${m.id}','pause')">${m.paused?'Resume':'Pause'}</button><button class="g" onclick="act('${m.id}','public')">${m.public===false?'Private':'Public'}</button><button class="g" onclick="del('${m.id}')">Delete</button></div></div>`).join('')}
+async function hook(){try{await api('webhook','POST',{url:$('hk').value});alert('Saved')}catch(e){alert(e.message)}}
+async function boot(){try{const me=await api('me');$('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=me.email;
+$('tgs').textContent=!me.bot?'Bot not configured (set TELEGRAM_BOT_TOKEN).':me.telegram?'✅ Linked — alerts and all tools work in Telegram. Send /help to the bot.':'Not linked yet. Get a code and send /link CODE to the bot.';$('hk').value=me.hook;$('sp').href='/status.html?k='+me.key;$('sp').textContent='🌐 Your public status page';load();setInterval(load,15000)}catch{location.href='/login.html'}}
+boot();
+</script></body></html>

@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in – Ahar Monitor</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/style.css">
+<style>
+body{min-height:100vh}.shell{display:grid;grid-template-columns:1.05fr 1fr;min-height:100vh}
+.side{position:relative;overflow:hidden;color:#fff;padding:44px;background:linear-gradient(145deg,#4f6bff,#8a4dff 60%,#c04dff);display:flex;flex-direction:column;justify-content:center;gap:18px}
+.side:before,.side:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.12)}.side:before{width:380px;height:380px;right:-120px;top:-100px}.side:after{width:260px;height:260px;left:-80px;bottom:-80px}
+.side>*{position:relative}.brand{display:flex;align-items:center;gap:12px;color:#fff;font-weight:800;font-size:22px}.brand b{opacity:.85}
+.side h2{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:10px 0 0}.side p{opacity:.9;margin:0;max-width:420px}.side ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}.side li{background:rgba(255,255,255,.14);padding:10px 14px;border-radius:12px;backdrop-filter:blur(4px)}
+.pane{display:flex;align-items:center;justify-content:center;padding:28px}.box{width:100%;max-width:400px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:22px}
+.seg button{padding:10px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:600 15px inherit;cursor:pointer}.seg .on{background:var(--ac);color:#fff}
+h1{font-size:26px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 20px}label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+input{width:100%;font:inherit;padding:12px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--tx);outline:0}input:focus{border-color:var(--ac);box-shadow:0 0 0 3px rgba(108,140,255,.25)}
+.pw{position:relative}.pw button{position:absolute;right:8px;top:7px;border:0;background:none;color:var(--mut);cursor:pointer;font-size:13px;padding:6px}
+.meter{display:flex;gap:4px;margin-top:8px}.meter i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.go{width:100%;margin-top:20px;padding:13px;border:0;border-radius:11px;background:linear-gradient(135deg,#6c8cff,#9b5cff);color:#fff;font:700 16px inherit;cursor:pointer}.go:disabled{opacity:.6}
+.lk{background:none;border:0;color:var(--ac);cursor:pointer;font:inherit;padding:0}.mid{display:flex;justify-content:space-between;margin-top:12px;font-size:14px}
+#err{min-height:22px;margin-top:14px;font-size:14px;text-align:center}.hide{display:none}.otp{font-size:30px;letter-spacing:12px;text-align:center;font-weight:700}
+@media(max-width:860px){.shell{grid-template-columns:1fr}.side{padding:24px}.side ul,.side p{display:none}.side h2{font-size:24px}}
+</style></head><body><div class="shell">
+<aside class="side"><a class="brand" href="/"><img src="/logo.svg" alt="" width="44" height="44">Ahar <b>Monitor</b></a><h2>Monitor everything.<br>Miss nothing.</h2><p>Uptime, SSL, DNS and ports watched 24/7, with alerts straight to Telegram, email and your webhooks.</p>
+<ul><li>🔐 Password + one-time code on every sign-in</li><li>🤖 Full Telegram bot with all tools</li><li>📣 Public status page for your customers</li></ul></aside>
+<main class="pane"><div class="box">
+<div class="seg" id="seg"><button id="t-login" class="on" onclick="show('login')">Sign in</button><button id="t-signup" onclick="show('signup')">Create account</button></div>
+
+<form id="v-login" onsubmit="go(event,'login')"><h1>Welcome back</h1><p class="sub">Sign in, then confirm with a code we email you.</p>
+<label>Email</label><input id="l-em" type="email" required autocomplete="email" placeholder="you@email.com">
+<label>Password</label><div class="pw"><input id="l-pw" type="password" required autocomplete="current-password" placeholder="Your password"><button type="button" onclick="eye('l-pw',this)">Show</button></div>
+<div class="mid"><span></span><button type="button" class="lk" onclick="show('forgot')">Forgot password?</button></div><button class="go">Continue</button></form>
+
+<form id="v-signup" class="hide" onsubmit="go(event,'signup')"><h1>Create your account</h1><p class="sub">Free forever. We'll verify your email with a code.</p>
+<label>Email</label><input id="s-em" type="email" required autocomplete="email" placeholder="you@email.com">
+<label>Password</label><div class="pw"><input id="s-pw" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" oninput="meter(this.value)"><button type="button" onclick="eye('s-pw',this)">Show</button></div><div class="meter" id="mt"><i></i><i></i><i></i><i></i></div>
+<label>Confirm password</label><input id="s-pw2" type="password" required autocomplete="new-password" placeholder="Repeat password"><button class="go">Create account</button></form>
+
+<form id="v-forgot" class="hide" onsubmit="go(event,'forgot')"><h1>Reset password</h1><p class="sub">Enter your email and we'll send a code to set a new password.</p>
+<label>Email</label><input id="f-em" type="email" required autocomplete="email" placeholder="you@email.com"><button class="go">Send reset code</button><div class="mid"><button type="button" class="lk" onclick="show('login')">← Back to sign in</button><span></span></div></form>
+
+<form id="v-otp" class="hide" onsubmit="verify(event)"><h1>Check your email</h1><p class="sub" id="osub"></p>
+<label>6-digit code</label><input id="code" class="otp" inputmode="numeric" maxlength="6" required autocomplete="one-time-code" placeholder="••••••">
+<div id="npw" class="hide"><label>New password</label><input id="np" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></div>
+<button class="go">Verify &amp; continue</button><div class="mid"><button type="button" class="lk" onclick="back()">← Back</button><button type="button" class="lk" id="rs" onclick="resend()">Resend code</button></div></form>
+<div id="err"></div></div></main></div>
+<script>
+const $=id=>document.getElementById(id),V=['login','signup','forgot','otp'];let em='',pu='',last=null,tm;
+const api=async(u,b)=>{const r=await fetch('/api/'+u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Something went wrong');return j};
+function msg(t,ok){$('err').textContent=t||'';$('err').style.color=ok?'var(--ok)':'var(--bad)'}
+function show(v){V.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v));$('seg').classList.toggle('hide',v=='forgot'||v=='otp');['login','signup'].forEach(x=>$('t-'+x).classList.toggle('on',x==v));msg('')}
+function eye(id,b){const i=$(id);i.type=i.type=='password'?'text':'password';b.textContent=i.type=='password'?'Show':'Hide'}
+function meter(p){let s=0;if(p.length>=8)s++;if(/[A-Z]/.test(p)&&/[a-z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^A-Za-z0-9]/.test(p)||p.length>=14)s++;
+[...$('mt').children].forEach((e,i)=>e.style.background=i<s?['#ff5c7a','#ffb020','#6c8cff','#2ecc8f'][s-1]:'')}
+async function go(ev,k){ev.preventDefault();const b=ev.submitter;b.disabled=true;msg('');
+try{let ep=k,body;if(k=='login'){body={email:$('l-em').value,password:$('l-pw').value};pu='login'}
+else if(k=='signup'){if($('s-pw').value!==$('s-pw2').value)throw Error('Passwords do not match');body={email:$('s-em').value,password:$('s-pw').value};pu='signup'}
+else{body={email:$('f-em').value};pu='reset'}
+await api(ep,body);em=body.email.trim().toLowerCase();last=()=>api(ep,body);otp()}catch(e){msg(e.message)}b.disabled=false}
+function otp(){show('otp');$('osub').textContent='We sent a 6-digit code to '+em+'.';$('npw').classList.toggle('hide',pu!='reset');$('np').required=pu=='reset';$('code').value='';$('code').focus();cool()}
+function cool(){let n=60;const b=$('rs');b.disabled=true;clearInterval(tm);tm=setInterval(()=>{b.textContent=n>0?'Resend in '+n--+'s':'Resend code';if(n<0){b.disabled=false;clearInterval(tm)}},1000)}
+async function resend(){try{await last();msg('New code sent.',1);cool()}catch(e){msg(e.message)}}
+function back(){show(pu=='reset'?'forgot':pu)}
+async function verify(ev){ev.preventDefault();const b=ev.submitter;b.disabled=true;try{await api('verify',{email:em,code:$('code').value,purpose:pu,password:$('np').value});msg('Success! Redirecting…',1);location.href='/app.html'}catch(e){msg(e.message);b.disabled=false}}
+fetch('/api/me').then(r=>{if(r.ok)location.href='/app.html'});if(location.hash=='#signup')show('signup');
+</script></body></html>

@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Status – Ahar Monitor</title><link rel="stylesheet" href="/style.css"><link rel="icon" type="image/svg+xml" href="/favicon.svg"></head><body><nav><a class="l" href="/"><img src="/logo.svg" alt="" width="28" height="28" style="vertical-align:-7px;margin-right:8px">Ahar <b>Monitor</b></a><div><a href="/features.html">Features</a><a href="/docs.html">Docs</a><a class="btn" href="/login.html">Sign in</a></div></nav>
+<section class="sec" style="max-width:760px"><h1 id="h">System status</h1><div id="l">Loading…</div><h2>Recent incidents</h2><div id="i" class="sub"></div></section><footer>🛰 Ahar Monitor · Website &amp; server monitoring with email OTP login and a full Telegram bot · <a href="/docs.html">Docs</a> · <a href="/features.html">Features</a></footer>
+<script>
+const k=new URLSearchParams(location.search).get('k')||'',e=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function go(){try{const d=await (await fetch('/api/public/'+encodeURIComponent(k))).json();const all=d.monitors.every(m=>m.status=='up');
+document.getElementById('h').textContent=!d.monitors.length?'No public monitors':all?'✅ All systems operational':'⚠️ Some systems are down';
+document.getElementById('l').innerHTML=d.monitors.map(m=>'<div class="row '+(m.status||'')+'"><b><span class="dot"></span>'+e(m.name)+'</b><div class="bars">'+m.history.slice(-24).map(h=>'<i class="'+(h.up?'':'d')+'"></i>').join('')+'</div><span>'+(m.uptime??'-')+'%</span></div>').join('');
+document.getElementById('i').innerHTML=d.incidents.map(x=>(x.up?'✅ ':'🔴 ')+e(x.name)+' · '+new Date(x.t).toLocaleString()).join('<br>')||'None 🎉'}catch{}}
+go();setInterval(go,30000);</script></body></html>
