@@ -1,7 +1,8 @@
 // Ahar Monitor - website monitor + Telegram bot + email OTP login
 const express = require('express'), nodemailer = require('nodemailer'), TelegramBot = require('node-telegram-bot-api');
+const { emailHtml } = require('./email');
 const crypto = require('crypto'), fs = require('fs'), tls = require('tls'), net = require('net'), dns = require('dns').promises, path = require('path');
-const { GMAIL_USER, GMAIL_APP_PASSWORD, TELEGRAM_BOT_TOKEN, SESSION_SECRET = 'change-me-please', FROM_EMAIL = 'noreply@aharai.qzz.io', PORT = 3000 } = process.env;
+const { GMAIL_USER, GMAIL_APP_PASSWORD, TELEGRAM_BOT_TOKEN, SESSION_SECRET = 'change-me-please', FROM_EMAIL = 'noreply@aharai.qzz.io', PORT = 3000, PUBLIC_URL = '' } = process.env;
 
 // ---------- storage (JSON file) ----------
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data.json');
@@ -11,8 +12,18 @@ let t; const save = () => { clearTimeout(t); t = setTimeout(() => fs.writeFile(D
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 // ---------- email ----------
-const mailer = nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD } });
-const sendMail = (to, subject, html) => mailer.sendMail({ from: `"Ahar Monitor" <${FROM_EMAIL}>`, replyTo: FROM_EMAIL, to, subject, html });
+// Email via Gmail SMTP. Tries port 587 (STARTTLS) first, then 465 (SSL).
+const mk = port => nodemailer.createTransport({ host: 'smtp.gmail.com', port, secure: port === 465, requireTLS: port === 587, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000, auth: { user: GMAIL_USER, pass: String(GMAIL_APP_PASSWORD || '').replace(/\s+/g, '') } });
+const smtps = GMAIL_USER && GMAIL_APP_PASSWORD ? [mk(587), mk(465)] : [];
+async function sendMail(to, subject, html) {
+  if (!smtps.length) throw new Error('Email is not configured (set GMAIL_USER and GMAIL_APP_PASSWORD)');
+  const text = html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&middot;/g, '·').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const msg = { from: `"Ahar Monitor" <${FROM_EMAIL}>`, replyTo: FROM_EMAIL, to, subject, html, text };
+  let err;
+  for (const t of smtps) { try { return await t.sendMail(msg); } catch (e) { err = e; if (e.code === 'EAUTH') break; } }
+  console.error('Email send failed:', err.code, err.message);
+  throw new Error(['ECONNREFUSED', 'ETIMEDOUT', 'ECONNECTION', 'ESOCKET'].includes(err.code) ? 'Cannot reach Gmail from this server (the host may block SMTP ports)' : err.code === 'EAUTH' ? 'Gmail rejected the login. Check GMAIL_USER and the app password' : 'Email failed: ' + err.message);
+}
 
 // ---------- sessions ----------
 const sign = v => crypto.createHmac('sha256', SESSION_SECRET).update(v).digest('hex');
@@ -89,7 +100,10 @@ async function runCheck(m) {
 }
 function alertOwner(m, up) {
   const msg = `${up ? '✅' : '🔴'} ${m.name} is ${up ? 'UP' : 'DOWN'} (${m.url}) — ${m.info}`;
-  sendMail(m.owner, `[Ahar Monitor] ${m.name} is ${up ? 'UP' : 'DOWN'}`, `<h2>${msg}</h2><p>Checked ${new Date(m.last).toUTCString()}</p>`).catch(() => {});
+  sendMail(m.owner, `${up ? '✅' : '🔴'} ${m.name} is ${up ? 'back up' : 'DOWN'}`, emailHtml({ pre: msg, accent: up ? '#2ecc8f' : '#ff5c7a', badge: up ? '✅' : '🔴', title: up ? `${m.name} is back online` : `${m.name} is down`,
+    intro: up ? 'Good news, your monitor has recovered and is responding normally again.' : 'Your monitor failed its latest check. We will keep checking and let you know when it recovers.',
+    rows: [['Monitor', m.name], ['Target', m.url + (m.port ? ':' + m.port : '')], ['Status', up ? 'UP' : 'DOWN'], ['Details', m.info], ['Response time', m.ms + ' ms'], ['Checked', new Date(m.last).toUTCString()]],
+    cta: PUBLIC_URL ? { label: 'Open dashboard', url: PUBLIC_URL.replace(/\/$/, '') + '/app.html' } : null })).catch(() => {});
   if (db.hooks[m.owner]) fetch(db.hooks[m.owner], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: msg, content: msg, monitor: m.name, status: up ? 'up' : 'down' }) }).catch(() => {});
   for (const [chat, email] of Object.entries(db.links)) if (email === m.owner && bot) bot.sendMessage(chat, msg).catch(() => {});
 }
@@ -115,7 +129,8 @@ async function sendOtp(email, purpose, extra = {}) {
   if (o && Date.now() - o.sent < 60000) throw new Error('Wait a minute before requesting another code');
   const code = String(crypto.randomInt(100000, 999999)), title = { signup: 'Confirm your new account', login: 'Your sign-in code', reset: 'Reset your password' }[purpose];
   db.otps[k] = { h: sha(code + email), exp: Date.now() + 600000, tries: 0, sent: Date.now(), ...extra };
-  await sendMail(email, `${code} is your Ahar Monitor code`, `<div style="font-family:sans-serif;max-width:420px;margin:auto;padding:24px;border:1px solid #e3e7fa;border-radius:14px"><h2 style="margin:0 0 4px">Ahar <span style="color:#6c8cff">Monitor</span></h2><p style="color:#5b668f">${title}</p><p style="font-size:34px;letter-spacing:8px;font-weight:700;margin:18px 0">${code}</p><p style="color:#5b668f;font-size:13px">This code expires in 10 minutes. If you didn't request it, you can ignore this email.</p></div>`);
+  const intro = { signup: 'Welcome aboard! Enter this code to confirm your email and finish creating your account.', login: 'Use this code to finish signing in to your dashboard.', reset: 'Use this code to choose a new password for your account.' }[purpose];
+  await sendMail(email, `${code} is your Ahar Monitor code`, emailHtml({ pre: `Your code is ${code}`, badge: { signup: '🎉', login: '🔐', reset: '🔑' }[purpose], title, intro, code, note: "Never share this code with anyone. Ahar Monitor will never ask for it by phone or chat. If you didn't request it, you can safely ignore this email." }));
   save();
 }
 app.post('/api/signup', wrap(async (req, res) => { const email = normEmail(req.body.email); chkPw(req.body.password);
@@ -182,4 +197,5 @@ if (TELEGRAM_BOT_TOKEN) {
   guard(/^\/port\s+(\S+)(?:\s+(\d+))?/, async (e, a) => fmt(await tools.port(a[1], a[2])));
 }
 
+if (smtps.length) smtps[0].verify().then(() => console.log('Gmail SMTP ready (port 587)')).catch(e => console.warn('Gmail SMTP not reachable on 587:', e.code || e.message));
 app.listen(PORT, () => console.log('Ahar Monitor on :' + PORT));

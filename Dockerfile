@@ -11,7 +11,7 @@ COPY package*.json ./
 RUN npm install --omit=dev && npm cache clean --force
 
 # App code
-COPY server.js ./
+COPY server.js email.js ./
 COPY public ./public
 
 # Persistent data directory, owned by the unprivileged "node" user
